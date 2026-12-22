@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>កម្មវិធីកត់ចំណងដៃ - Khmer Event Gift Tracker</title>
+
+  <!-- Google Fonts: Moul & Kantumruy Pro -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Moul&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS with Styling (xlsx-js-style) for Rich Excel Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+
+  <!-- Firebase SDKs for Cloud Sync -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Kantumruy Pro"', 'sans-serif'],
+            moul: ['"Moul"', 'serif'],
+          },
+          colors: {
+            emerald: {
+              850: '#0d4732',
+              900: '#093626',
+              950: '#052419',
+            },
+            gold: {
+              300: '#f5c358',
+              400: '#e5b143',
+              500: '#d9a036',
+              600: '#b88222',
+            },
+            cream: {
+              50: '#fdfbf7',
+              100: '#f9f6ee',
+              200: '#efe8d8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Kantumruy Pro', sans-serif;
+      background-color: #f9f6ee;
+      color: #0f172a;
+    }
+
+    .font-moul {
+      font-family: 'Moul', serif;
+      line-height: 1.65;
+    }
+
+    /* Royal Emerald & Gold Gradients matching the reference screenshot */
+    .header-emerald {
+      background: linear-gradient(135deg, #0d4732 0%, #093626 100%);
+    }
+
+    .card-emerald-gradient {
+      background: linear-gradient(135deg, #0f523a 0%, #083324 100%);
+    }
+
+    .gold-badge-gradient {
+      background: linear-gradient(135deg, #e5b143 0%, #c88d28 100%);
+    }
+
+    .cream-card {
+      background-color: #fdfbf7;
+      border: 1px solid #e6dcc8;
+      box-shadow: 0 4px 20px -4px rgba(13, 71, 50, 0.06);
+    }
+
+    .stat-card-top-bar {
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card-top-bar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 68px;
+      height: 4px;
+      background-color: #0d4732;
+      border-bottom-left-radius: 4px;
+      border-bottom-right-radius: 4px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f3eee3;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbbba0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #0d4732;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.96); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-gold-300 selection:text-emerald-950">
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP NAVIGATION HEADER (Emerald Green #0d4732 + Gold Border)        -->
+  <!-- ===================================================================== -->
+  <header class="header-emerald text-white shadow-lg border-b-4 border-gold-500 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+
+        <!-- Left: Gold Icon Badge + Title + Event Type Pill + Host Names + Date/Location -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl gold-badge-gradient flex items-center justify-center shadow-md border-2 border-gold-300 shrink-0">
+            <i data-lucide="mail-open" class="w-6 h-6 sm:w-7 sm:h-7 text-white"></i>
+          </div>
+
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="font-moul text-lg sm:text-2xl text-gold-300 tracking-wide">កម្មវិធីកត់ចំណងដៃ</h1>
+              <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-400/50">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Cloud Sync</span>
+              </span>
+              <button type="button" id="btnForceCloudSync" title="ផ្ទុក និងបញ្ជូនទិន្នន័យទៅ Cloud ភ្លាមៗ" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-gold-300 border border-gold-400/40 transition cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                <span>Sync ឥឡូវ</span>
+              </button>
+              <span id="headerEventTypeBadge" class="text-xs font-bold px-3 py-0.5 rounded-full bg-gold-500/20 text-gold-300 border border-gold-400/50">
+                ពិធីកាត់ចំណងដៃ
+              </span>
+            </div>
+
+            <!-- Host Names Line -->
+            <div id="headerHostLine" class="text-sm sm:text-base font-bold text-white mt-0.5 flex flex-wrap items-center gap-1.5">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Date & Location Line -->
+            <p id="headerMetaLine" class="text-xs text-emerald-200/85 mt-0.5">
+              <!-- Populated dynamically -->
+            </p>
+          </div>
+        </div>
+
+        <!-- Right: Event Switcher Dropdown + New Event + Edit Event + Sound Toggle -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Event Switcher Dropdown + Quick Delete Event Button -->
+          <div class="flex items-center gap-1.5 flex-1 sm:flex-initial min-w-[260px]">
+            <div class="relative flex-1">
+              <select id="eventSwitcher" class="w-full appearance-none bg-emerald-950/85 text-white text-xs sm:text-sm font-semibold pl-4 pr-9 py-2.5 rounded-xl border border-gold-400/70 focus:outline-none focus:ring-2 focus:ring-gold-400 cursor-pointer">
+                <!-- Options populated dynamically -->
+              </select>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-gold-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+            <button type="button" id="btnQuickDeleteEvent" title="លុបកម្មវិធីដែលកំពុងជ្រើសរើសចោល" class="p-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-700 text-rose-200 hover:text-white border border-rose-400/50 transition cursor-pointer shrink-0">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Gold Button: + បង្កើតកម្មវិធីថ្មី -->
+          <button type="button" id="btnOpenNewEvent" class="px-4 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition cursor-pointer shrink-0">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <span>បង្កើតកម្មវិធីថ្មី</span>
+          </button>
+
+          <!-- Outline Emerald Button: កែប្រែកម្មវិធី -->
+          <button type="button" id="btnOpenEditEvent" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-50 text-xs sm:text-sm font-semibold border border-white/25 flex items-center gap-1.5 transition cursor-pointer shrink-0">
+            <i data-lucide="square-pen" class="w-4 h-4"></i>
+            <span>កែប្រែកម្មវិធី</span>
+          </button>
+          <button type="button" id="btnOpenManageEvents" class="px-3.5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-xs sm:text-sm font-semibold border border-rose-300/40 flex items-center gap-1.5 transition cursor-pointer shrink-0">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>
+            <span>លុបកម្មវិធី</span>
+          </button>
+
+          <!-- Sound Toggle Button -->
+          <button type="button" id="btnToggleSound" title="បើក/បិទសំឡេង" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/15 transition cursor-pointer">
+            <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 2. ACTION BANNER CARD (Warm Cream #fdfbf7 + Subtle Gold Border) -->
+    <section class="cream-card rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="text-center md:text-left">
+        <h2 class="font-moul text-base sm:text-xl text-emerald-900">ផ្ទាំងកត់ត្រា និងគ្រប់គ្រងបញ្ជីភ្ញៀវ</h2>
+        <p class="text-xs sm:text-sm text-slate-600 mt-1">
+          ចុចប៊ូតុង <strong class="text-emerald-900">"បន្ថែមឈ្មោះ"</strong> ដើម្បីបើកផ្ទាំងបញ្ចូលព័ត៌មានភ្ញៀវពេញអេក្រង់ និងកត់ត្រាបន្តបន្ទាប់យ៉ាងរហ័ស
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 w-full md:w-auto">
+        <!-- Dark Emerald Button with Gold Border: បន្ថែមឈ្មោះ -->
+        <button type="button" id="btnOpenEntryModal" class="flex-1 sm:flex-initial header-emerald hover:opacity-95 active:scale-[0.98] text-white font-bold px-7 py-3.5 rounded-2xl shadow-lg border-2 border-gold-400 flex items-center justify-center gap-3 text-base sm:text-lg transition cursor-pointer">
+          <span class="w-8 h-8 rounded-full bg-gold-500/25 border border-gold-300/60 flex items-center justify-center">
+            <i data-lucide="user-plus" class="w-4 h-4 text-gold-300"></i>
+          </span>
+          <span>បន្ថែមឈ្មោះ</span>
+        </button>
+
+        <!-- Vibrant Emerald Button: ទាញជា Excel (.xlsx) -->
+        <button type="button" id="btnExportExcel" class="flex-1 sm:flex-initial bg-[#007a55] hover:bg-[#006647] active:scale-[0.98] text-white font-bold px-6 py-3.5 rounded-2xl shadow-md flex items-center justify-center gap-2.5 text-sm sm:text-base transition cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-100"></i>
+          <span>ទាញជា Excel (.xlsx)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 5-CARD STATISTICS ROW -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+      <!-- Card 1: Total Guests -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-cream-200 shadow-xs stat-card-top-bar">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+          <span>ចំនួនភ្ញៀវសរុប</span>
+          <i data-lucide="users" class="w-4 h-4 text-emerald-850"></i>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="statTotalGuests" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+          <span class="text-xs text-slate-500 font-medium">នាក់</span>
+        </div>
+      </div>
+
+      <!-- Card 2: Direct Attendance (មកចូលរួមផ្ទាល់) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-cream-200 shadow-xs stat-card-top-bar">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+          <span>មកចូលរួមផ្ទាល់</span>
+          <i data-lucide="user-check" class="w-4 h-4 text-emerald-600"></i>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="statDirectCount" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">0</span>
+          <span class="text-xs text-slate-500 font-medium">នាក់</span>
+        </div>
+      </div>
+
+      <!-- Card 3: Sent Gift (ផ្ញើចំណងដៃ) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-cream-200 shadow-xs stat-card-top-bar">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+          <span>ផ្ញើចំណងដៃ</span>
+          <i data-lucide="send" class="w-4 h-4 text-amber-600"></i>
+        </div>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span id="statSentCount" class="text-2xl sm:text-3xl font-extrabold text-amber-600">0</span>
+          <span class="text-xs text-slate-500 font-medium">នាក់</span>
+        </div>
+      </div>
+
+      <!-- Card 4: Total USD ($) -->
+      <div class="card-emerald-gradient text-white rounded-2xl p-4 sm:p-5 shadow-md border border-gold-400/50">
+        <div class="flex items-center justify-between text-gold-300 text-xs font-semibold">
+          <span>សរុបប្រាក់ដុល្លារ ($)</span>
+          <span class="font-bold text-sm">$</span>
+        </div>
+        <div class="mt-3">
+          <span id="statTotalUSD" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">$0.00</span>
+        </div>
+      </div>
+
+      <!-- Card 5: Total KHR (៛) -->
+      <div class="col-span-2 sm:col-span-1 card-emerald-gradient text-white rounded-2xl p-4 sm:p-5 shadow-md border border-gold-400/50">
+        <div class="flex items-center justify-between text-gold-300 text-xs font-semibold">
+          <span>សរុបប្រាក់រៀល (៛)</span>
+          <span class="font-bold text-sm">៛</span>
+        </div>
+        <div class="mt-3">
+          <span id="statTotalKHR" class="text-2xl sm:text-3xl font-extrabold text-gold-300 tracking-tight">0 ៛</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. GUEST LIST TABLE SECTION -->
+    <section class="cream-card rounded-3xl p-4 sm:p-6">
+      <!-- Table Top Controls -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 pb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-gold-500/15 text-gold-600 flex items-center justify-center">
+            <i data-lucide="list" class="w-5 h-5"></i>
+          </span>
+          <h3 class="font-moul text-base sm:text-lg text-emerald-900">តារាងបញ្ជីឈ្មោះភ្ញៀវចូលរួម</h3>
+        </div>
+
+        <!-- Search + Village Filter + Guest Side Filter + Status Filter -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 w-full lg:w-auto lg:min-w-[780px]">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="searchInput" placeholder="ស្វែងរកឈ្មោះភ្ញៀវ ឬភូមិ..."
+              class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:border-emerald-850 focus:outline-none" />
+          </div>
+
+          <div class="relative">
+            <select id="filterVillage" class="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:border-emerald-850 focus:outline-none cursor-pointer">
+              <option value="ALL">គ្រប់ភូមិទាំងអស់ (0)</option>
+            </select>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          </div>
+
+          <div class="relative">
+            <select id="filterGuestSide" class="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:border-emerald-850 focus:outline-none cursor-pointer">
+              <option value="ALL">គ្រប់ខាងភ្ញៀវទាំងអស់</option>
+              <option value="ខាងស្រី">ខាងស្រី</option>
+              <option value="ខាងប្រុស">ខាងប្រុស</option>
+              <option value="ខាងម៉ែក្មេក">ខាងម៉ែក្មេក</option>
+              <option value="ខាងម្តាយបង្កើត">ខាងម្តាយបង្កើត</option>
+              <option value="ខាងបងប្អូន">ខាងបងប្អូន</option>
+            </select>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          </div>
+
+          <div class="relative">
+            <select id="filterStatus" class="w-full appearance-none pl-3.5 pr-8 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:border-emerald-850 focus:outline-none cursor-pointer">
+              <option value="ALL">គ្រប់ស្ថានភាពចូលរួម</option>
+              <option value="មកផ្ទាល់">មកផ្ទាល់</option>
+              <option value="ផ្ញើចំណងដៃ">ផ្ញើចំណងដៃ</option>
+            </select>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inner White Table with Dark Emerald Header (#093626) -->
+      <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-emerald-900 text-white text-xs sm:text-sm">
+              <th class="py-3.5 px-3 text-center font-bold w-16">ល.រ</th>
+              <th class="py-3.5 px-4 font-bold">ឈ្មោះភ្ញៀវ</th>
+              <th class="py-3.5 px-3 text-right font-bold">ប្រាក់ដុល្លារ ($)</th>
+              <th class="py-3.5 px-3 text-right font-bold">ប្រាក់រៀល (៛)</th>
+              <th class="py-3.5 px-3 font-bold">ភូមិ</th>
+              <th class="py-3.5 px-3 font-bold">ឃុំ / សង្កាត់</th>
+              <th class="py-3.5 px-3 font-bold">ស្រុក / ខណ្ឌ</th>
+              <th class="py-3.5 px-3 font-bold">ខេត្ត / រាជធានី</th>
+              <th class="py-3.5 px-3 text-center font-bold">ខាងភ្ញៀវ</th>
+              <th class="py-3.5 px-3 text-center font-bold">ស្ថានភាព</th>
+              <th class="py-3.5 px-3 text-center font-bold w-24">សកម្មភាព</th>
+            </tr>
+          </thead>
+          <tbody id="guestTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+            <!-- Dynamic Rows -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="py-12 px-4 text-center bg-white rounded-2xl mt-2 border border-dashed border-slate-300">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-cream-100 text-gold-600 mb-3 border border-gold-300/50">
+          <i data-lucide="clipboard-list" class="w-7 h-7"></i>
+        </div>
+        <h4 class="text-base font-bold text-slate-800">មិនទាន់មានទិន្នន័យភ្ញៀវនៅឡើយទេ</h4>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">សូមចុចប៊ូតុង <strong class="text-emerald-900">"បន្ថែមឈ្មោះ"</strong> ខាងលើ ដើម្បីចាប់ផ្តើមកត់ចំណងដៃ</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER ATTRIBUTION                                                    -->
+  <!-- ===================================================================== -->
+  <footer class="bg-emerald-950 text-emerald-100/90 border-t-2 border-gold-500 py-3.5 px-4 text-center text-xs sm:text-sm font-medium">
+    រៀបរៀងដោយ ចាន់ សុខហេង
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL A: CREATE / EDIT EVENT MODAL                                    -->
+  <!-- ===================================================================== -->
+  <div id="eventModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xl rounded-3xl shadow-2xl border-2 border-gold-400 overflow-hidden animate-pop">
+      <div class="header-emerald text-white px-6 py-4 flex items-center justify-between border-b-2 border-gold-500">
+        <h3 id="eventModalTitle" class="font-moul text-base sm:text-lg text-gold-300">បង្កើតកម្មវិធីថ្មី</h3>
+        <button type="button" id="btnCloseEventModal" class="text-emerald-100 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 bg-cream-50">
+        <div>
+          <label for="modalEventType" class="block text-sm font-bold text-slate-700 mb-1.5">ជ្រើសរើសប្រភេទកម្មវិធី</label>
+          <select id="modalEventType" class="w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-sm sm:text-base font-bold text-emerald-950 focus:border-emerald-850 focus:outline-none">
+            <option value="ពិធីរៀបមង្គលការ">ពិធីរៀបមង្គលការ</option>
+            <option value="ពិធីភ្ជាប់ពាក្យ">ពិធីភ្ជាប់ពាក្យ</option>
+            <option value="ពិធីកាត់ចំណងដៃ">ពិធីកាត់ចំណងដៃ</option>
+            <option value="ពិធីឡើងផ្ទះ">ពិធីឡើងផ្ទះ (ឡើងគេហដ្ឋានថ្មី)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label id="modalLabelHost1" for="modalHost1" class="block text-sm font-bold text-slate-700 mb-1.5">ឈ្មោះកូនកំលោះ</label>
+            <input type="text" id="modalHost1" placeholder="បញ្ចូលឈ្មោះកូនកំលោះ..." class="w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-sm sm:text-base font-semibold text-slate-900 focus:border-emerald-850 focus:outline-none" />
+          </div>
+          <div>
+            <label id="modalLabelHost2" for="modalHost2" class="block text-sm font-bold text-slate-700 mb-1.5">ឈ្មោះកូនក្រមុំ</label>
+            <input type="text" id="modalHost2" placeholder="បញ្ចូលឈ្មោះកូនក្រមុំ..." class="w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-sm sm:text-base font-semibold text-slate-900 focus:border-emerald-850 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="modalEventDate" class="block text-sm font-bold text-slate-700 mb-1.5">កាលបរិច្ឆេទ</label>
+            <input type="date" id="modalEventDate" class="w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-sm sm:text-base font-medium text-slate-900 focus:border-emerald-850 focus:outline-none" />
+          </div>
+          <div>
+            <label for="modalEventLocation" class="block text-sm font-bold text-slate-700 mb-1.5">ទីតាំងប្រារព្ធពិធី</label>
+            <input type="text" id="modalEventLocation" placeholder="ឧ. ភូមិតាណែង..." class="w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-sm sm:text-base font-medium text-slate-900 focus:border-emerald-850 focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-white border-t border-slate-200 flex items-center justify-between gap-3">
+        <button type="button" id="btnDeleteCurrentEvent" class="hidden px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs sm:text-sm font-bold transition cursor-pointer">
+          លុបកម្មវិធីនេះ
+        </button>
+        <div class="flex items-center gap-2.5 ml-auto">
+          <button type="button" id="btnCancelEventModal" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-100 transition cursor-pointer">
+            បោះបង់
+          </button>
+          <button type="button" id="btnSaveEventModal" class="px-6 py-2.5 rounded-xl header-emerald hover:opacity-95 text-white text-sm font-bold shadow border border-gold-400 transition cursor-pointer">
+            រក្សាទុកកម្មវិធី
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL B: FULL-SCREEN GUEST DATA ENTRY ("បន្ថែមឈ្មោះ")                 -->
+  <!-- ===================================================================== -->
+  <div id="entryModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full h-full max-w-6xl max-h-[96vh] rounded-3xl shadow-2xl border-2 border-gold-400 flex flex-col overflow-hidden animate-pop">
+
+      <!-- Top Bar: Compact Guest Sequence # + Compact Attendance Toggle -->
+      <div class="header-emerald text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 border-b-2 border-gold-500">
+        <div class="flex items-center gap-3">
+          <div class="bg-gold-500 text-emerald-950 font-extrabold px-3.5 py-1.5 rounded-xl text-sm sm:text-base flex items-center gap-1.5 shadow">
+            <span>លេខរៀងភ្ញៀវ៖</span>
+            <span id="modalGuestNo" class="text-lg sm:text-xl font-black">001</span>
+          </div>
+          <span id="modalEventBadge" class="hidden md:inline-block text-xs sm:text-sm text-gold-300 bg-white/10 px-3 py-1 rounded-lg border border-white/15">
+            ពិធីកាត់ចំណងដៃ
+          </span>
+        </div>
+
+        <!-- Compact Attendance Radio Pills -->
+        <div class="flex items-center gap-1.5 bg-emerald-950/80 p-1 rounded-xl border border-gold-400/40">
+          <label class="cursor-pointer">
+            <input type="radio" name="guestStatus" value="មកផ្ទាល់" class="peer sr-only" checked />
+            <span class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 text-emerald-200 peer-checked:bg-emerald-600 peer-checked:text-white transition">
+              <i data-lucide="user-check" class="w-4 h-4"></i>
+              មកផ្ទាល់
+            </span>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="guestStatus" value="ផ្ញើចំណងដៃ" class="peer sr-only" />
+            <span class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 text-emerald-200 peer-checked:bg-gold-500 peer-checked:text-emerald-950 transition">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              ផ្ញើចំណងដៃ
+            </span>
+          </label>
+        </div>
+
+        <button type="button" id="btnCloseEntryModal" class="text-emerald-100 hover:text-white hover:bg-white/10 p-2 rounded-xl transition cursor-pointer" title="បិទផ្ទាំង">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+
+      <!-- Large Input Fields Container -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-5 bg-cream-100">
+
+        <!-- 1. Large Guest Name Input -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border-2 border-cream-200 focus-within:border-emerald-850 shadow-xs transition">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label for="inputGuestName" class="text-base sm:text-lg font-bold text-emerald-900 flex items-center gap-2">
+              <i data-lucide="user" class="w-5 h-5 text-gold-600"></i>
+              <span>ឈ្មោះភ្ញៀវ <span class="text-rose-500">*</span></span>
+            </label>
+
+            <!-- Quick Honorific Buttons -->
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="honorific-btn text-xs sm:text-sm font-semibold bg-cream-100 hover:bg-gold-300/40 text-emerald-950 px-2.5 py-1 rounded-lg border border-cream-200 transition cursor-pointer" data-prefix="លោក ">លោក</button>
+              <button type="button" class="honorific-btn text-xs sm:text-sm font-semibold bg-cream-100 hover:bg-gold-300/40 text-emerald-950 px-2.5 py-1 rounded-lg border border-cream-200 transition cursor-pointer" data-prefix="លោកស្រី ">លោកស្រី</button>
+              <button type="button" class="honorific-btn text-xs sm:text-sm font-semibold bg-cream-100 hover:bg-gold-300/40 text-emerald-950 px-2.5 py-1 rounded-lg border border-cream-200 transition cursor-pointer" data-prefix="អ្នកនាង ">អ្នកនាង</button>
+              <button type="button" class="honorific-btn text-xs sm:text-sm font-semibold bg-cream-100 hover:bg-gold-300/40 text-emerald-950 px-2.5 py-1 rounded-lg border border-cream-200 transition cursor-pointer" data-prefix="កញ្ញា ">កញ្ញា</button>
+              <button type="button" class="honorific-btn text-xs sm:text-sm font-semibold bg-cream-100 hover:bg-gold-300/40 text-emerald-950 px-2.5 py-1 rounded-lg border border-cream-200 transition cursor-pointer" data-prefix="ឯកឧត្តម ">ឯកឧត្តម</button>
+              <button type="button" class="honorific-btn text-xs sm:text-sm font-semibold bg-cream-100 hover:bg-gold-300/40 text-emerald-950 px-2.5 py-1 rounded-lg border border-cream-200 transition cursor-pointer" data-prefix="លោកជំទាវ ">លោកជំទាវ</button>
+            </div>
+          </div>
+
+          <input type="text" id="inputGuestName" autocomplete="off" placeholder="វាយបញ្ចូលឈ្មោះភ្ញៀវនៅទីនេះ... (ចុច Enter ដើម្បីទៅប្រអប់ទឹកប្រាក់)" class="w-full text-2xl sm:text-3xl font-bold text-slate-900 placeholder:text-slate-300 placeholder:font-normal bg-transparent focus:outline-none py-1" />
+        </div>
+
+        <!-- 1B. Guest Side Selector (ភ្ញៀវមកពីខាងណា) -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border-2 border-cream-200 focus-within:border-emerald-850 shadow-xs transition space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-base sm:text-lg font-bold text-emerald-900 flex items-center gap-2">
+              <i data-lucide="users-round" class="w-5 h-5 text-gold-600"></i>
+              <span>ភ្ញៀវមកពីខាងណា</span>
+            </label>
+            <span class="text-xs text-slate-500 font-medium">ជ្រើសរើសប្រភពភ្ញៀវ</span>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="guestSide" value="ខាងស្រី" class="peer sr-only" checked />
+              <span class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-cream-50 text-slate-700 peer-checked:bg-pink-600 peer-checked:text-white peer-checked:border-pink-600 shadow-2xs transition">ខាងស្រី</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="guestSide" value="ខាងប្រុស" class="peer sr-only" />
+              <span class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-cream-50 text-slate-700 peer-checked:bg-blue-700 peer-checked:text-white peer-checked:border-blue-700 shadow-2xs transition">ខាងប្រុស</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="guestSide" value="ខាងម៉ែក្មេក" class="peer sr-only" />
+              <span class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-cream-50 text-slate-700 peer-checked:bg-amber-600 peer-checked:text-white peer-checked:border-amber-600 shadow-2xs transition">ខាងម៉ែក្មេក</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="guestSide" value="ខាងម្តាយបង្កើត" class="peer sr-only" />
+              <span class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-cream-50 text-slate-700 peer-checked:bg-emerald-700 peer-checked:text-white peer-checked:border-emerald-700 shadow-2xs transition">ខាងម្តាយបង្កើត</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="guestSide" value="ខាងបងប្អូន" class="peer sr-only" />
+              <span class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-cream-50 text-slate-700 peer-checked:bg-violet-700 peer-checked:text-white peer-checked:border-violet-700 shadow-2xs transition">ខាងបងប្អូន</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. Large Amount & Currency Input -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border-2 border-cream-200 focus-within:border-emerald-700 shadow-xs transition space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="inputAmount" class="text-base sm:text-lg font-bold text-emerald-900 flex items-center gap-2">
+              <i data-lucide="coins" class="w-5 h-5 text-emerald-700"></i>
+              <span>ចំនួនទឹកប្រាក់ <span class="text-rose-500">*</span></span>
+            </label>
+
+            <!-- Currency Selector -->
+            <div class="flex items-center gap-1.5 bg-cream-100 p-1 rounded-xl border border-cream-200">
+              <label class="cursor-pointer">
+                <input type="radio" name="currency" value="USD" class="peer sr-only" checked />
+                <span class="px-4 py-1.5 rounded-lg text-sm sm:text-base font-bold flex items-center gap-1 text-slate-600 peer-checked:bg-emerald-850 peer-checked:text-white shadow-xs transition">
+                  ដុល្លារ ($)
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="currency" value="KHR" class="peer sr-only" />
+                <span class="px-4 py-1.5 rounded-lg text-sm sm:text-base font-bold flex items-center gap-1 text-slate-600 peer-checked:bg-amber-600 peer-checked:text-white shadow-xs transition">
+                  រៀល (៛)
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Quick Preset Amount Buttons (KHR 40,000 - 100,000 & USD Presets) -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/80">ជម្រើសប្រាក់រៀល (៛)៖</span>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="40000">40,000</button>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="50000">50,000</button>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="60000">60,000</button>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="70000">70,000</button>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="80000">80,000</button>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="90000">90,000</button>
+              <button type="button" class="quick-khr-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-cream-100 hover:bg-amber-500 hover:text-white text-amber-900 border border-amber-300/80 shadow-2xs transition cursor-pointer" data-amount="100000">100,000</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span class="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/80">ជម្រើសដុល្លារ ($)៖</span>
+              <button type="button" class="quick-usd-btn px-3 py-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 hover:bg-emerald-850 hover:text-white text-emerald-900 border border-emerald-200 transition cursor-pointer" data-amount="10">$10</button>
+              <button type="button" class="quick-usd-btn px-3 py-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 hover:bg-emerald-850 hover:text-white text-emerald-900 border border-emerald-200 transition cursor-pointer" data-amount="20">$20</button>
+              <button type="button" class="quick-usd-btn px-3 py-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 hover:bg-emerald-850 hover:text-white text-emerald-900 border border-emerald-200 transition cursor-pointer" data-amount="30">$30</button>
+              <button type="button" class="quick-usd-btn px-3 py-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 hover:bg-emerald-850 hover:text-white text-emerald-900 border border-emerald-200 transition cursor-pointer" data-amount="50">$50</button>
+              <button type="button" class="quick-usd-btn px-3 py-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-50 hover:bg-emerald-850 hover:text-white text-emerald-900 border border-emerald-200 transition cursor-pointer" data-amount="100">$100</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 pt-1 border-t border-slate-100">
+            <span id="currencySymbolBig" class="text-3xl sm:text-4xl font-extrabold text-emerald-700 select-none">$</span>
+            <input type="number" id="inputAmount" step="any" min="0" placeholder="0" class="w-full text-3xl sm:text-4xl font-extrabold text-slate-900 placeholder:text-slate-300 bg-transparent focus:outline-none py-1" />
+          </div>
+        </div>
+
+        <!-- 3. Large Address Section (ភូមិ ឃុំ ស្រុក ខេត្ត) -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border-2 border-cream-200 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-base sm:text-lg font-bold text-emerald-900 flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-5 h-5 text-rose-600"></i>
+              <span>អាសយដ្ឋានភ្ញៀវ (ភូមិ ឃុំ ស្រុក ខេត្ត)</span>
+            </label>
+
+            <button type="button" id="btnToggleNewVillage" class="flex items-center gap-1.5 bg-gold-500 hover:bg-gold-400 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-xs transition cursor-pointer">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span id="btnToggleVillageText">បន្ថែមឈ្មោះភូមិថ្មី</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Village (Select Saved OR Type New) -->
+            <div>
+              <label class="block text-xs sm:text-sm font-bold text-slate-600 mb-1">ឈ្មោះភូមិ</label>
+
+              <div id="existingVillageWrapper" class="space-y-2">
+                <div class="flex items-stretch gap-2">
+                  <select id="selectVillage" class="flex-1 min-w-0 rounded-xl border-2 border-slate-300 bg-cream-50 px-3.5 py-3 text-lg sm:text-xl font-bold text-slate-900 focus:border-emerald-850 focus:bg-white focus:outline-none transition">
+                    <option value="">-- ជ្រើសរើសភូមិដែលមានស្រាប់ --</option>
+                  </select>
+
+                  <button type="button" id="btnEditSavedVillage" title="កែសម្រួលអាសយដ្ឋានភូមិដែលបានជ្រើសរើស" class="px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border-2 border-sky-200 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer shrink-0">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                    <span>កែសម្រួល</span>
+                  </button>
+
+                  <button type="button" id="btnDeleteSavedVillage" title="លុបភូមិដែលបានជ្រើសរើសចេញពីបញ្ជី" class="px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border-2 border-rose-200 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer shrink-0">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>លុប</span>
+                  </button>
+                </div>
+
+                <!-- Inline Edit Bar for Selected Saved Village -->
+                <div id="editVillageBar" class="hidden bg-sky-50 border border-sky-300 rounded-xl p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-sky-800 flex items-center gap-1.5">
+                      <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                      <span>កំពុងកែសម្រួលឈ្មោះភូមិ (កែ ឃុំ ស្រុក ខេត្ត ខាងក្រោមរួចចុចរក្សាទុក)</span>
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="inputEditVillageName" placeholder="ឈ្មោះភូមិថ្មី..." class="flex-1 min-w-[160px] rounded-lg border-2 border-sky-400 bg-white px-3 py-1.5 text-base font-bold text-slate-900 focus:outline-none" />
+                    <button type="button" id="btnSaveEditedVillage" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1 shadow-xs transition cursor-pointer">
+                      <i data-lucide="check" class="w-4 h-4"></i>
+                      <span>រក្សាទុកការកែប្រែ</span>
+                    </button>
+                    <button type="button" id="btnCancelEditedVillage" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs sm:text-sm font-bold transition cursor-pointer">
+                      បោះបង់
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="newVillageWrapper" class="hidden">
+                <input type="text" id="inputVillage" autocomplete="off" placeholder="វាយឈ្មោះភូមិថ្មី... (Enter ទៅឃុំ)" class="w-full rounded-xl border-2 border-gold-500 bg-cream-50 px-3.5 py-3 text-lg sm:text-xl font-bold text-slate-900 focus:border-emerald-850 focus:bg-white focus:outline-none transition" />
+              </div>
+            </div>
+
+            <!-- Commune -->
+            <div>
+              <label for="inputCommune" class="block text-xs sm:text-sm font-bold text-slate-600 mb-1">ឃុំ / សង្កាត់</label>
+              <input type="text" id="inputCommune" autocomplete="off" placeholder="បញ្ចូលឃុំ/សង្កាត់... (Enter ទៅស្រុក)" class="w-full rounded-xl border-2 border-slate-300 px-3.5 py-3 text-lg sm:text-xl font-bold text-slate-900 focus:border-emerald-850 focus:outline-none transition" />
+            </div>
+
+            <!-- District -->
+            <div>
+              <label for="inputDistrict" class="block text-xs sm:text-sm font-bold text-slate-600 mb-1">ស្រុក / ខណ្ឌ</label>
+              <input type="text" id="inputDistrict" autocomplete="off" placeholder="បញ្ចូលស្រុក/ខណ្ឌ... (Enter ទៅខេត្ត)" class="w-full rounded-xl border-2 border-slate-300 px-3.5 py-3 text-lg sm:text-xl font-bold text-slate-900 focus:border-emerald-850 focus:outline-none transition" />
+            </div>
+
+            <!-- Province -->
+            <div>
+              <label for="inputProvince" class="block text-xs sm:text-sm font-bold text-slate-600 mb-1">ខេត្ត / រាជធានី</label>
+              <input type="text" id="inputProvince" autocomplete="off" placeholder="បញ្ចូលខេត្ត/រាជធានី... (Enter ពិនិត្យផ្ទៀងផ្ទាត់)" class="w-full rounded-xl border-2 border-slate-300 px-3.5 py-3 text-lg sm:text-xl font-bold text-slate-900 focus:border-emerald-850 focus:outline-none transition" />
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Bottom Bar -->
+      <div class="bg-white border-t border-slate-200 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm text-slate-500 flex items-center gap-1.5">
+          <i data-lucide="keyboard" class="w-4 h-4 text-gold-600"></i>
+          <span>គន្លឹះ៖ ចុច <kbd class="px-2 py-0.5 bg-cream-100 border border-slate-300 rounded font-mono text-xs font-bold">Enter</kbd> ដើម្បីរំកិលប្រអប់ និងបង្ហាញផ្ទាំងពិនិត្យផ្ទៀងផ្ទាត់</span>
+        </div>
+
+        <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+          <button type="button" id="btnCancelEntry" class="px-5 py-3 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer">
+            បោះបង់
+          </button>
+          <button type="button" id="btnPreviewGuest" class="px-7 py-3 rounded-xl header-emerald hover:opacity-95 text-white font-bold text-base sm:text-lg shadow-md border border-gold-400 flex items-center gap-2 transition cursor-pointer">
+            <i data-lucide="eye" class="w-5 h-5 text-gold-300"></i>
+            <span>ពិនិត្យផ្ទៀងផ្ទាត់ (Enter)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL C: LARGE GUEST VERIFICATION SCREEN (ពិនិត្យមុនពេលភ្ញៀវចាកចេញ)   -->
+  <!-- ===================================================================== -->
+  <div id="verifyModal" class="fixed inset-0 z-[60] hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl border-4 border-gold-400 overflow-hidden flex flex-col animate-pop">
+
+      <!-- Header -->
+      <div class="header-emerald text-white px-6 py-4 flex items-center justify-between border-b-2 border-gold-500">
+        <div class="flex items-center gap-3">
+          <i data-lucide="check-circle-2" class="w-8 h-8 text-gold-300"></i>
+          <div>
+            <h3 class="font-moul text-lg sm:text-xl text-gold-300">សូមពិនិត្យព័ត៌មានរបស់លោកអ្នក</h3>
+            <p class="text-xs sm:text-sm text-emerald-100">ផ្ទៀងផ្ទាត់ឈ្មោះ ចំនួនទឹកប្រាក់ និងអាសយដ្ឋានមុនពេលរក្សាទុក</p>
+          </div>
+        </div>
+        <div class="bg-gold-500 text-emerald-950 px-4 py-1.5 rounded-xl text-lg font-black shadow">
+          ល.រ #<span id="verifyGuestNo">001</span>
+        </div>
+      </div>
+
+      <!-- Extra-Large Summary Display -->
+      <div class="p-6 sm:p-10 space-y-5 bg-cream-50 text-center">
+
+        <!-- Guest Name -->
+        <div class="bg-white border-2 border-cream-200 rounded-2xl p-5 shadow-xs">
+          <div class="text-xs sm:text-sm font-bold text-slate-500 mb-1">ឈ្មោះភ្ញៀវ</div>
+          <div id="verifyGuestName" class="text-3xl sm:text-5xl font-extrabold text-emerald-950 break-words">
+            ---
+          </div>
+        </div>
+
+        <!-- Amount & Status -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2 card-emerald-gradient border-2 border-gold-400 rounded-2xl p-5 shadow-md">
+            <div class="text-xs sm:text-sm font-bold text-gold-300 mb-1">ចំនួនទឹកប្រាក់ចងដៃ</div>
+            <div id="verifyAmount" class="text-4xl sm:text-5xl font-black text-white">
+              $0.00
+            </div>
+          </div>
+
+          <div class="bg-white border-2 border-cream-200 rounded-2xl p-5 flex flex-col justify-center shadow-xs">
+            <div class="text-xs sm:text-sm font-bold text-slate-500 mb-1">ស្ថានភាព / ខាងភ្ញៀវ</div>
+            <div id="verifyStatus" class="text-xl sm:text-2xl font-extrabold text-emerald-800">
+              មកផ្ទាល់
+            </div>
+            <div id="verifyGuestSide" class="text-sm sm:text-base font-bold text-amber-700 mt-1">
+              ខាងស្រី
+            </div>
+          </div>
+        </div>
+
+        <!-- Address -->
+        <div class="bg-white border-2 border-cream-200 rounded-2xl p-5 shadow-xs">
+          <div class="text-xs sm:text-sm font-bold text-slate-500 mb-1">អាសយដ្ឋាន</div>
+          <div id="verifyAddress" class="text-xl sm:text-2xl font-bold text-slate-800">
+            ---
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="bg-white px-6 py-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <button type="button" id="btnBackToEdit" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-100 border border-slate-300 hover:bg-slate-200 text-slate-800 font-bold text-base sm:text-lg flex items-center justify-center gap-2 transition cursor-pointer">
+          <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          <span>កែប្រែវិញ (Esc)</span>
+        </button>
+
+        <button type="button" id="btnConfirmSave" class="w-full sm:w-auto flex-1 sm:max-w-md px-8 py-4 rounded-2xl header-emerald hover:opacity-95 active:scale-[0.99] text-white font-extrabold text-xl sm:text-2xl shadow-lg border-2 border-gold-400 flex items-center justify-center gap-3 transition cursor-pointer">
+          <i data-lucide="check" class="w-7 h-7 text-gold-300"></i>
+          <span>OK - ត្រឹមត្រូវ (Enter)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL D: CUSTOM CONFIRM DIALOG (Replaces browser confirm/alert)       -->
+  <!-- ===================================================================== -->
+  <div id="confirmDialog" class="fixed inset-0 z-[70] hidden bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4 animate-pop">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <h4 id="confirmTitle" class="text-lg font-bold text-slate-900">បញ្ជាក់សកម្មភាព</h4>
+      </div>
+      <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed">តើអ្នកពិតជាចង់ធ្វើសកម្មភាពនេះមែនទេ?</p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" id="btnConfirmCancel" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-100 cursor-pointer">បោះបង់</button>
+        <button type="button" id="btnConfirmOk" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow cursor-pointer">យល់ព្រម</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL E: MANAGE / BULK DELETE EVENTS                                  -->
+  <!-- ===================================================================== -->
+  <div id="manageEventsModal" class="fixed inset-0 z-[65] hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-2 border-gold-400 overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="header-emerald text-white px-6 py-4 flex items-center justify-between border-b-2 border-gold-500 shrink-0">
+        <div>
+          <h3 class="font-moul text-base sm:text-lg text-gold-300">គ្រប់គ្រង និងលុបកម្មវិធីដែលស្ទួន ឬមិនត្រូវការ</h3>
+          <p class="text-xs text-emerald-100">ជ្រើសរើសកម្មវិធីដែលចង់លុបចោល (ត្រូវរក្សាទុកយ៉ាងតិច ១ កម្មវិធី)</p>
+        </div>
+        <button type="button" id="btnCloseManageEventsModal" class="text-emerald-100 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-2.5 bg-cream-50 flex-1" id="manageEventsList">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="px-6 py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <button type="button" id="btnDeleteSelectedEvents" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow transition cursor-pointer">
+          លុបកម្មវិធីដែលបានជ្រើសរើស
+        </button>
+        <button type="button" id="btnDoneManageEvents" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-100 transition cursor-pointer">
+          បិទ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[80] hidden header-emerald text-white px-5 py-3 rounded-2xl shadow-2xl border border-gold-400 flex items-center gap-2.5 text-sm font-semibold">
+    <i data-lucide="check-circle" class="w-5 h-5 text-gold-300"></i>
+    <span id="toastMessage">រក្សាទុកជោគជ័យ!</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. APPLICATION STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'khmer_gift_tracker_emerald_gold_v1';
+
+    let appState = {
+      soundEnabled: true,
+      activeEventId: null,
+      events: [],
+      villages: [] // Global saved villages: { village, commune, district, province }
+    };
+
+    let eventModalMode = 'create'; // 'create' | 'edit'
+    let isNewVillageMode = false;
+    let editingSavedVillageOriginal = null;
+    let pendingGuestData = null;
+    let editingGuestId = null;
+    let confirmCallback = null;
+
+    function createDefaultEvent() {
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        id: 'evt_' + Date.now(),
+        type: 'ពិធីកាត់ចំណងដៃ',
+        host1: 'ចាន់ សុខហេង',
+        host2: 'ហាំ ចរិយា',
+        date: today,
+        location: 'ភូមិតាណែង',
+        guests: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = { ...appState, ...parsed };
+        }
+      } catch (err) {
+        console.error('Error loading state:', err);
+      }
+
+      if (!Array.isArray(appState.events) || appState.events.length === 0) {
+        const def = createDefaultEvent();
+        appState.events = [def];
+        appState.activeEventId = def.id;
+        saveState();
+      } else if (!appState.events.some(e => e.id === appState.activeEventId)) {
+        appState.activeEventId = appState.events[0].id;
+      }
+    }
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDBTmY6YKLmpQ4mqAZm96P39IYtR4uQvtE",
+      authDomain: "my-planner-app-e9576.firebaseapp.com",
+      projectId: "my-planner-app-e9576",
+      storageBucket: "my-planner-app-e9576.firebasestorage.app",
+      messagingSenderId: "820137960838",
+      appId: "1:820137960838:web:df39f02662e2aff521b807",
+      measurementId: "G-9LCSDVH7C5"
+    };
+
+    let firestoreDb = null;
+    let isApplyingRemoteState = false;
+    let cloudSyncTimer = null;
+    let lastLocalMutationAt = 0;
+    const PENDING_QUEUE_KEY = 'khmer_gift_tracker_pending_queue_v1';
+    const DEVICE_ID_KEY = 'khmer_gift_tracker_device_id_v1';
+    const CLOUD_META_DOC = ['gift_tracker_v2', 'meta'];
+    const CLOUD_EVENTS_COL = 'gift_tracker_v2_events';
+    const CLOUD_VILLAGES_COL = 'gift_tracker_v2_villages';
+
+    function getDeviceId() {
+      let id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    }
+
+    function loadPendingQueue() {
+      try {
+        const q = JSON.parse(localStorage.getItem(PENDING_QUEUE_KEY) || '[]');
+        return Array.isArray(q) ? q : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function savePendingQueue(q) {
+      try {
+        localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify(q));
+      } catch (e) {}
+    }
+
+    function setSyncBadgeState(kind, text) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      if (kind === 'saving') {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-950/90 text-amber-300 border border-amber-400/60';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span><span>' + text + '</span>';
+      } else if (kind === 'offline') {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-950/90 text-rose-200 border border-rose-400/60';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>' + text + '</span>';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-400/50';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>' + text + '</span>';
+      }
+    }
+
+    function mergeEventsById(localEvents, remoteEvents) {
+      const map = new Map();
+      (remoteEvents || []).forEach(ev => {
+        if (ev && ev.id) map.set(ev.id, { ...ev, _deleted: Boolean(ev._deleted) });
+      });
+      (localEvents || []).forEach(ev => {
+        if (!ev || !ev.id) return;
+        const existing = map.get(ev.id);
+        if (!existing) {
+          map.set(ev.id, { ...ev });
+          return;
+        }
+        const localTs = Number(ev.updatedAtMs || 0);
+        const remoteTs = Number(existing.updatedAtMs || 0);
+        if (localTs > remoteTs) {
+          map.set(ev.id, { ...existing, ...ev, updatedAtMs: localTs });
+        } else if (localTs === remoteTs) {
+          // Merge guests by id so edits on phone & PC don't wipe each other
+          const gMap = new Map();
+          (existing.guests || []).forEach(g => { if (g && g.id) gMap.set(g.id, g); });
+          (ev.guests || []).forEach(g => {
+            if (!g || !g.id) return;
+            const prevG = gMap.get(g.id);
+            if (!prevG || Number(g.updatedAtMs || 0) >= Number(prevG.updatedAtMs || 0)) {
+              gMap.set(g.id, g);
+            }
+          });
+          const mergedGuests = Array.from(gMap.values())
+            .filter(g => !g._deleted)
+            .sort((a, b) => Number(a.orderNo || 0) - Number(b.orderNo || 0));
+          mergedGuests.forEach((g, i) => { g.orderNo = i + 1; });
+          map.set(ev.id, { ...existing, ...ev, guests: mergedGuests });
+        }
+      });
+      return Array.from(map.values()).filter(ev => !ev._deleted);
+    }
+
+    function mergeVillages(localVillages, remoteVillages) {
+      const map = new Map();
+      (remoteVillages || []).forEach(v => {
+        if (v && v.village) map.set(v.village.trim().toLowerCase(), v);
+      });
+      (localVillages || []).forEach(v => {
+        if (v && v.village) {
+          const key = v.village.trim().toLowerCase();
+          if (!map.has(key)) map.set(key, v);
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    async function flushPendingCloudQueue() {
+      if (!firestoreDb || !navigator.onLine) return;
+      const queue = loadPendingQueue();
+      if (!queue.length) return;
+
+      setSyncBadgeState('saving', `កំពុង Sync (${queue.length})...`);
+      const remaining = [];
+
+      for (const item of queue) {
+        try {
+          if (item.kind === 'meta') {
+            await firestoreDb.collection(CLOUD_META_DOC[0]).doc(CLOUD_META_DOC[1]).set(item.payload, { merge: true });
+          } else if (item.kind === 'event') {
+            await firestoreDb.collection(CLOUD_EVENTS_COL).doc(item.id).set(item.payload, { merge: true });
+          } else if (item.kind === 'village') {
+            await firestoreDb.collection(CLOUD_VILLAGES_COL).doc(item.id).set(item.payload, { merge: true });
+          }
+        } catch (err) {
+          remaining.push(item);
+        }
+      }
+
+      savePendingQueue(remaining);
+      if (remaining.length === 0) {
+        setSyncBadgeState('ok', 'Cloud Sync');
+      } else {
+        setSyncBadgeState('offline', `រង់ចាំ Sync (${remaining.length})`);
+      }
+    }
+
+    function enqueueCloudWrite(kind, id, payload) {
+      const queue = loadPendingQueue().filter(x => !(x.kind === kind && x.id === id));
+      queue.push({ kind, id, payload, queuedAt: Date.now() });
+      savePendingQueue(queue);
+      flushPendingCloudQueue();
+    }
+
+    async function migrateLegacyDocIfNeeded(docRef) {
+      try {
+        const legacySnap = await firestoreDb.collection('event_gift_tracker_state').doc('main').get();
+        if (!legacySnap.exists) return;
+        const legacy = legacySnap.data() || {};
+        if (Array.isArray(legacy.events) && legacy.events.length > 0) {
+          const batch = firestoreDb.batch();
+          legacy.events.forEach(ev => {
+            if (!ev || !ev.id) return;
+            const ref = firestoreDb.collection(CLOUD_EVENTS_COL).doc(ev.id);
+            batch.set(ref, {
+              ...ev,
+              updatedAtMs: Number(ev.updatedAtMs || Date.now()),
+              updatedByDevice: getDeviceId(),
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+          });
+          (legacy.villages || []).forEach(v => {
+            if (!v || !v.village) return;
+            const vid = encodeURIComponent(v.village.trim().toLowerCase());
+            batch.set(firestoreDb.collection(CLOUD_VILLAGES_COL).doc(vid), v, { merge: true });
+          });
+          batch.set(docRef, {
+            activeEventId: legacy.activeEventId || legacy.events[0].id,
+            updatedAtMs: Date.now(),
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+          await batch.commit();
+        }
+      } catch (e) {}
+    }
+
+    function initFirestoreSync() {
+      try {
+        if (typeof firebase === 'undefined') return;
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        firestoreDb = firebase.firestore();
+        const metaRef = firestoreDb.collection(CLOUD_META_DOC[0]).doc(CLOUD_META_DOC[1]);
+
+        // Flush pending offline writes as soon as network returns
+        window.addEventListener('online', () => flushPendingCloudQueue());
+        flushPendingCloudQueue();
+
+        // Listen to activeEventId meta
+        metaRef.onSnapshot(async (snap) => {
+          if (snap.exists) {
+            const meta = snap.data() || {};
+            if (meta.activeEventId && appState.events.some(e => e.id === meta.activeEventId)) {
+              // Only switch activeEventId if remote meta is newer than local mutation
+              if (Number(meta.updatedAtMs || 0) > lastLocalMutationAt + 800) {
+                isApplyingRemoteState = true;
+                appState.activeEventId = meta.activeEventId;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                renderAll();
+                isApplyingRemoteState = false;
+              }
+            }
+          } else {
+            await migrateLegacyDocIfNeeded(metaRef);
+          }
+        });
+
+        // Listen to per-event documents (prevents overwriting other events on phone/PC)
+        let remoteEventsMap = new Map();
+        firestoreDb.collection(CLOUD_EVENTS_COL).onSnapshot((snap) => {
+          if (Date.now() - lastLocalMutationAt < 400 && loadPendingQueue().length > 0) return;
+
+          const nextMap = new Map();
+          snap.forEach(doc => {
+            const data = doc.data() || {};
+            nextMap.set(doc.id, { id: doc.id, ...data });
+          });
+          remoteEventsMap = nextMap;
+
+          const remoteList = Array.from(remoteEventsMap.values());
+          if (remoteList.length > 0) {
+            isApplyingRemoteState = true;
+            const merged = mergeEventsById(appState.events, remoteList);
+            if (merged.length > 0) {
+              appState.events = merged;
+              if (!appState.events.some(e => e.id === appState.activeEventId)) {
+                appState.activeEventId = appState.events[0].id;
+              }
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+              renderAll();
+            }
+            isApplyingRemoteState = false;
+          } else if (appState.events.length > 0 && navigator.onLine) {
+            // Seed current active event to v2 collection once
+            const evt = getActiveEvent();
+            enqueueCloudWrite('event', evt.id, {
+              ...evt,
+              updatedAtMs: Date.now(),
+              updatedByDevice: getDeviceId(),
+              updatedAt: new Date().toISOString()
+            });
+          }
+
+          const pendingCnt = loadPendingQueue().length;
+          setSyncBadgeState(pendingCnt ? 'offline' : 'ok', pendingCnt ? `រង់ចាំ Sync (${pendingCnt})` : 'Cloud Sync');
+        }, (err) => {
+          console.error('Firestore events listener error:', err);
+          setSyncBadgeState('offline', 'Local Cache');
+        });
+
+        // Listen to villages collection
+        firestoreDb.collection(CLOUD_VILLAGES_COL).onSnapshot((snap) => {
+          const remoteVillages = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.village) remoteVillages.push(d);
+          });
+          if (remoteVillages.length > 0) {
+            isApplyingRemoteState = true;
+            appState.villages = mergeVillages(appState.villages, remoteVillages);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            renderModalVillageDropdown(document.getElementById('selectVillage')?.value || '');
+            isApplyingRemoteState = false;
+          }
+        });
+      } catch (err) {
+        console.error('Firestore init error:', err);
+        setSyncBadgeState('offline', 'Local Cache');
+      }
+    }
+
+    function pushStateToCloud() {
+      if (isApplyingRemoteState) return;
+      const nowMs = Date.now();
+      const evt = getActiveEvent();
+
+      if (evt && evt.id) {
+        evt.updatedAtMs = nowMs;
+        (evt.guests || []).forEach(g => {
+          if (g && !g.updatedAtMs) g.updatedAtMs = nowMs;
+        });
+        enqueueCloudWrite('event', evt.id, {
+          ...evt,
+          updatedAtMs: nowMs,
+          updatedByDevice: getDeviceId(),
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      enqueueCloudWrite('meta', 'main', {
+        activeEventId: appState.activeEventId,
+        updatedAtMs: nowMs,
+        updatedByDevice: getDeviceId(),
+        updatedAt: new Date().toISOString()
+      });
+
+      (appState.villages || []).forEach(v => {
+        if (v && v.village) {
+          const vid = encodeURIComponent(v.village.trim().toLowerCase());
+          enqueueCloudWrite('village', vid, v);
+        }
+      });
+    }
+
+    function saveState() {
+      lastLocalMutationAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Error saving state:', err);
+      }
+      if (!isApplyingRemoteState) {
+        setSyncBadgeState('saving', 'Saving...');
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(pushStateToCloud, 120);
+      }
+    }
+
+    function getActiveEvent() {
+      return appState.events.find(e => e.id === appState.activeEventId) || appState.events[0];
+    }
+
+    // =========================================================================
+    // 2. SOUND EFFECT (WEB AUDIO API) & CUSTOM NOTIFICATIONS
+    // =========================================================================
+    function playChime() {
+      if (!appState.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = [587.33, 880]; // D5 -> A5 pleasant chime
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.09);
+
+          gain.gain.setValueAtTime(0.001, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.09 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.35);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.38);
+        });
+      } catch (e) {
+        // Ignore audio restrictions if any
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    function openConfirmDialog(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmDialog').classList.remove('hidden');
+    }
+
+    function closeConfirmDialog() {
+      document.getElementById('confirmDialog').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmDialog);
+    document.getElementById('btnConfirmOk').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmDialog();
+    });
+
+    // =========================================================================
+    // 3. HEADER & EVENT MANAGEMENT
+    // =========================================================================
+    function formatHostSubtitle(evt) {
+      const h1 = evt.host1 || '...';
+      const h2 = evt.host2 || '...';
+      if (evt.type === 'ពិធីឡើងផ្ទះ') {
+        return `ប្តី៖ ${h1} <span class="text-gold-300 mx-1">♥</span> ប្រពន្ធ៖ ${h2}`;
+      }
+      return `កូនកំលោះ៖ ${h1} <span class="text-gold-300 mx-1">♥</span> កូនក្រមុំ៖ ${h2}`;
+    }
+
+    function renderHeaderAndSwitcher() {
+      const evt = getActiveEvent();
+      document.getElementById('headerEventTypeBadge').textContent = evt.type;
+      document.getElementById('headerHostLine').innerHTML = formatHostSubtitle(evt);
+      document.getElementById('headerMetaLine').textContent =
+        `កាលបរិច្ឆេទ៖ ${evt.date || '---'} • ទីតាំង៖ ${evt.location || '---'}`;
+
+      // Render Switcher Options
+      const switcher = document.getElementById('eventSwitcher');
+      switcher.innerHTML = '';
+      appState.events.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = `[${item.type}] ${item.host1 || '...'} & ${item.host2 || '...'}`;
+        if (item.id === evt.id) opt.selected = true;
+        switcher.appendChild(opt);
+      });
+
+      // Update Sound Button Icon
+      const soundBtn = document.getElementById('btnToggleSound');
+      soundBtn.innerHTML = appState.soundEnabled
+        ? '<i data-lucide="volume-2" class="w-4 h-4 text-gold-300"></i>'
+        : '<i data-lucide="volume-x" class="w-4 h-4 text-rose-300"></i>';
+      lucide.createIcons();
+    }
+
+    document.getElementById('eventSwitcher').addEventListener('change', (e) => {
+      appState.activeEventId = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('btnToggleSound').addEventListener('click', () => {
+      appState.soundEnabled = !appState.soundEnabled;
+      saveState();
+      renderHeaderAndSwitcher();
+      if (appState.soundEnabled) playChime();
+      showToast(appState.soundEnabled ? 'បានបើកសំឡេងជូនដំណឹង' : 'បានបិទសំឡេងជូនដំណឹង');
+    });
+
+    // Event Modal (Create / Edit)
+    const elEventModal = document.getElementById('eventModal');
+    const elModalEventType = document.getElementById('modalEventType');
+    const elModalHost1 = document.getElementById('modalHost1');
+    const elModalHost2 = document.getElementById('modalHost2');
+    const elModalLabelHost1 = document.getElementById('modalLabelHost1');
+    const elModalLabelHost2 = document.getElementById('modalLabelHost2');
+
+    function syncEventModalHostLabels() {
+      if (elModalEventType.value === 'ពិធីឡើងផ្ទះ') {
+        elModalLabelHost1.textContent = 'ឈ្មោះប្តី';
+        elModalHost1.placeholder = 'បញ្ចូលឈ្មោះប្តី...';
+        elModalLabelHost2.textContent = 'ឈ្មោះប្រពន្ធ';
+        elModalHost2.placeholder = 'បញ្ចូលឈ្មោះប្រពន្ធ...';
+      } else {
+        elModalLabelHost1.textContent = 'ឈ្មោះកូនកំលោះ';
+        elModalHost1.placeholder = 'បញ្ចូលឈ្មោះកូនកំលោះ...';
+        elModalLabelHost2.textContent = 'ឈ្មោះកូនក្រមុំ';
+        elModalHost2.placeholder = 'បញ្ចូលឈ្មោះកូនក្រមុំ...';
+      }
+    }
+
+    elModalEventType.addEventListener('change', syncEventModalHostLabels);
+
+    function openEventModal(mode) {
+      eventModalMode = mode;
+      const btnDel = document.getElementById('btnDeleteCurrentEvent');
+
+      if (mode === 'edit') {
+        const evt = getActiveEvent();
+        document.getElementById('eventModalTitle').textContent = 'កែប្រែព័ត៌មានកម្មវិធី';
+        elModalEventType.value = evt.type;
+        elModalHost1.value = evt.host1 || '';
+        elModalHost2.value = evt.host2 || '';
+        document.getElementById('modalEventDate').value = evt.date || '';
+        document.getElementById('modalEventLocation').value = evt.location || '';
+        if (appState.events.length > 1) {
+          btnDel.classList.remove('hidden');
+        } else {
+          btnDel.classList.add('hidden');
+        }
+      } else {
+        document.getElementById('eventModalTitle').textContent = 'បង្កើតកម្មវិធីថ្មី';
+        elModalEventType.value = 'ពិធីរៀបមង្គលការ';
+        elModalHost1.value = '';
+        elModalHost2.value = '';
+        document.getElementById('modalEventDate').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('modalEventLocation').value = '';
+        btnDel.classList.add('hidden');
+      }
+
+      syncEventModalHostLabels();
+      elEventModal.classList.remove('hidden');
+      setTimeout(() => elModalHost1.focus(), 60);
+    }
+
+    function closeEventModal() {
+      elEventModal.classList.add('hidden');
+    }
+
+    document.getElementById('btnOpenNewEvent').addEventListener('click', () => openEventModal('create'));
+    document.getElementById('btnOpenEditEvent').addEventListener('click', () => openEventModal('edit'));
+    document.getElementById('btnCloseEventModal').addEventListener('click', closeEventModal);
+    document.getElementById('btnCancelEventModal').addEventListener('click', closeEventModal);
+
+    document.getElementById('btnSaveEventModal').addEventListener('click', () => {
+      const type = elModalEventType.value;
+      const host1 = elModalHost1.value.trim();
+      const host2 = elModalHost2.value.trim();
+      const date = document.getElementById('modalEventDate').value;
+      const location = document.getElementById('modalEventLocation').value.trim();
+
+      if (!host1 && !host2) {
+        showToast('សូមបញ្ចូលឈ្មោះម្ចាស់កម្មវិធីយ៉ាងតិចម្នាក់!');
+        elModalHost1.focus();
+        return;
+      }
+
+      if (eventModalMode === 'edit') {
+        const evt = getActiveEvent();
+        evt.type = type;
+        evt.host1 = host1;
+        evt.host2 = host2;
+        evt.date = date;
+        evt.location = location;
+        showToast('បានកែប្រែព័ត៌មានកម្មវិធីរួចរាល់!');
+      } else {
+        const newEvt = {
+          id: 'evt_' + Date.now(),
+          type,
+          host1,
+          host2,
+          date,
+          location,
+          guests: []
+        };
+        appState.events.unshift(newEvt);
+        appState.activeEventId = newEvt.id;
+        showToast('បានបង្កើតកម្មវិធីថ្មីដោយជោគជ័យ!');
+      }
+
+      saveState();
+      closeEventModal();
+      renderAll();
+    });
+
+    async function deleteEventIdsFromCloudAndState(idsToDelete) {
+      const idSet = new Set(idsToDelete);
+      const remaining = appState.events.filter(e => !idSet.has(e.id));
+      if (remaining.length === 0) {
+        showToast('ត្រូវរក្សាទុកកម្មវិធីយ៉ាងតិច ១ កម្មវិធី!');
+        return false;
+      }
+
+      appState.events = remaining;
+      if (idSet.has(appState.activeEventId)) {
+        appState.activeEventId = remaining[0].id;
+      }
+
+      // Mark deleted in Firestore v2 so other devices don't resurrect it
+      if (firestoreDb) {
+        const nowMs = Date.now();
+        for (const delId of idsToDelete) {
+          try {
+            await firestoreDb.collection(CLOUD_EVENTS_COL).doc(delId).set({
+              id: delId,
+              _deleted: true,
+              updatedAtMs: nowMs,
+              updatedByDevice: getDeviceId(),
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+          } catch (e) {}
+        }
+      }
+
+      saveState();
+      renderAll();
+      return true;
+    }
+
+    document.getElementById('btnDeleteCurrentEvent').addEventListener('click', () => {
+      if (appState.events.length <= 1) {
+        showToast('ត្រូវរក្សាទុកកម្មវិធីយ៉ាងតិច ១ កម្មវិធី!');
+        return;
+      }
+      const evt = getActiveEvent();
+      openConfirmDialog(
+        'លុបកម្មវិធី',
+        `តើអ្នកពិតជាចង់លុប "${evt.type}" (${evt.host1 || ''} & ${evt.host2 || ''}) និងបញ្ជីភ្ញៀវទាំងអស់មែនទេ?`,
+        async () => {
+          await deleteEventIdsFromCloudAndState([evt.id]);
+          closeEventModal();
+          showToast('បានលុបកម្មវិធីរួចរាល់');
+        }
+      );
+    });
+
+    document.getElementById('btnQuickDeleteEvent')?.addEventListener('click', () => {
+      if (appState.events.length <= 1) {
+        showToast('ត្រូវរក្សាទុកកម្មវិធីយ៉ាងតិច ១ កម្មវិធី!');
+        return;
+      }
+      const evt = getActiveEvent();
+      openConfirmDialog(
+        'លុបកម្មវិធីដែលកំពុងជ្រើសរើស',
+        `តើលោកគ្រូពិតជាចង់លុប "[${evt.type}] ${evt.host1 || ''} & ${evt.host2 || ''}" (ភ្ញៀវ ${(evt.guests || []).length} នាក់) ចោលមែនទេ?`,
+        async () => {
+          await deleteEventIdsFromCloudAndState([evt.id]);
+          showToast('បានលុបកម្មវិធីចោលរួចរាល់');
+        }
+      );
+    });
+
+    function openManageEventsModal() {
+      const listEl = document.getElementById('manageEventsList');
+      listEl.innerHTML = '';
+      appState.events.forEach((ev, idx) => {
+        const isActive = ev.id === appState.activeEventId;
+        const guestCnt = (ev.guests || []).length;
+        const row = document.createElement('label');
+        row.className = `flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${isActive ? 'border-emerald-700 bg-emerald-50/70' : 'border-slate-200 bg-white'} cursor-pointer`;
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <input type="checkbox" class="chk-delete-event w-4 h-4 rounded text-rose-600" value="${ev.id}">
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-slate-900 truncate">${idx + 1}. [${escapeHtml(ev.type)}] ${escapeHtml(ev.host1 || '...')} & ${escapeHtml(ev.host2 || '...')}</div>
+              <div class="text-xs text-slate-500">កាលបរិច្ឆេទ៖ ${escapeHtml(ev.date || '---')} • ភ្ញៀវ៖ <strong>${guestCnt}</strong> នាក់ ${isActive ? '• <span class="text-emerald-700 font-bold">កំពុងបើក</span>' : ''}</div>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      document.getElementById('manageEventsModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeManageEventsModal() {
+      document.getElementById('manageEventsModal').classList.add('hidden');
+    }
+
+    document.getElementById('btnOpenManageEvents')?.addEventListener('click', openManageEventsModal);
+    document.getElementById('btnCloseManageEventsModal')?.addEventListener('click', closeManageEventsModal);
+    document.getElementById('btnDoneManageEvents')?.addEventListener('click', closeManageEventsModal);
+
+    document.getElementById('btnDeleteSelectedEvents')?.addEventListener('click', () => {
+      const checkedIds = Array.from(document.querySelectorAll('.chk-delete-event:checked')).map(x => x.value);
+      if (checkedIds.length === 0) {
+        showToast('សូមធីកជ្រើសរើសកម្មវិធីដែលចង់លុបជាមុនសិន!');
+        return;
+      }
+      if (checkedIds.length >= appState.events.length) {
+        showToast('មិនអាចលុបកម្មវិធីទាំងអស់ចោលបានទេ (ត្រូវទុកយ៉ាងតិច ១)!');
+        return;
+      }
+      openConfirmDialog(
+        'លុបកម្មវិធីដែលបានជ្រើសរើស',
+        `តើលោកគ្រូពិតជាចង់លុបកម្មវិធីចំនួន ${checkedIds.length} ចោលមែនទេ?`,
+        async () => {
+          await deleteEventIdsFromCloudAndState(checkedIds);
+          openManageEventsModal();
+          showToast(`បានលុបកម្មវិធីចំនួន ${checkedIds.length} ចោលរួចរាល់!`);
+        }
+      );
+    });
+
+    // =========================================================================
+    // 4. VILLAGE DIRECTORY & SMART AUTO-FILL
+    // =========================================================================
+    const elSelectVillage = document.getElementById('selectVillage');
+    const elInputVillage = document.getElementById('inputVillage');
+    const elInputCommune = document.getElementById('inputCommune');
+    const elInputDistrict = document.getElementById('inputDistrict');
+    const elInputProvince = document.getElementById('inputProvince');
+    const elExistingVillageWrapper = document.getElementById('existingVillageWrapper');
+    const elNewVillageWrapper = document.getElementById('newVillageWrapper');
+    const elBtnToggleVillageText = document.getElementById('btnToggleVillageText');
+
+    function renderModalVillageDropdown(selectedName = '') {
+      elSelectVillage.innerHTML = '<option value="">-- ជ្រើសរើសភូមិដែលមានស្រាប់ --</option>';
+      appState.villages.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.village;
+        opt.textContent = `${v.village} (${v.commune || ''})`;
+        if (v.village === selectedName) opt.selected = true;
+        elSelectVillage.appendChild(opt);
+      });
+    }
+
+    function setVillageMode(newMode) {
+      isNewVillageMode = newMode;
+      cancelEditSavedVillage();
+      if (isNewVillageMode) {
+        elExistingVillageWrapper.classList.add('hidden');
+        elNewVillageWrapper.classList.remove('hidden');
+        elBtnToggleVillageText.textContent = 'ជ្រើសរើសភូមិមានស្រាប់';
+        elInputVillage.value = '';
+        elInputCommune.value = '';
+        elInputDistrict.value = '';
+        elInputProvince.value = '';
+        setTimeout(() => elInputVillage.focus(), 40);
+      } else {
+        elNewVillageWrapper.classList.add('hidden');
+        elExistingVillageWrapper.classList.remove('hidden');
+        elBtnToggleVillageText.textContent = 'បន្ថែមឈ្មោះភូមិថ្មី';
+        renderModalVillageDropdown();
+      }
+    }
+
+    document.getElementById('btnToggleNewVillage').addEventListener('click', () => {
+      setVillageMode(!isNewVillageMode);
+    });
+
+    function cancelEditSavedVillage() {
+      editingSavedVillageOriginal = null;
+      document.getElementById('editVillageBar').classList.add('hidden');
+      document.getElementById('inputEditVillageName').value = '';
+    }
+
+    // Edit Selected Saved Village Button
+    document.getElementById('btnEditSavedVillage').addEventListener('click', () => {
+      const selectedVal = elSelectVillage.value;
+      if (!selectedVal) {
+        showToast('សូមជ្រើសរើសភូមិណាមួយពីក្នុងបញ្ជីជាមុនសិន!');
+        elSelectVillage.focus();
+        return;
+      }
+      const found = appState.villages.find(v => v.village === selectedVal);
+      if (!found) return;
+
+      editingSavedVillageOriginal = found.village;
+      document.getElementById('inputEditVillageName').value = found.village;
+      elInputCommune.value = found.commune || '';
+      elInputDistrict.value = found.district || '';
+      elInputProvince.value = found.province || '';
+      document.getElementById('editVillageBar').classList.remove('hidden');
+      setTimeout(() => document.getElementById('inputEditVillageName').focus(), 40);
+    });
+
+    document.getElementById('btnCancelEditedVillage').addEventListener('click', cancelEditSavedVillage);
+
+    document.getElementById('btnSaveEditedVillage').addEventListener('click', () => {
+      if (!editingSavedVillageOriginal) return;
+      const newVillageName = document.getElementById('inputEditVillageName').value.trim();
+      if (!newVillageName) {
+        showToast('សូមបញ្ចូលឈ្មោះភូមិឱ្យបានត្រឹមត្រូវ!');
+        document.getElementById('inputEditVillageName').focus();
+        return;
+      }
+
+      const idx = appState.villages.findIndex(v => v.village === editingSavedVillageOriginal);
+      if (idx >= 0) {
+        appState.villages[idx] = {
+          village: newVillageName,
+          commune: elInputCommune.value.trim(),
+          district: elInputDistrict.value.trim(),
+          province: elInputProvince.value.trim()
+        };
+        saveState();
+        renderModalVillageDropdown(newVillageName);
+        cancelEditSavedVillage();
+        showToast('បានកែសម្រួលអាសយដ្ឋានភូមិរួចរាល់!');
+        elSelectVillage.focus();
+      }
+    });
+
+    // Delete Selected Saved Village Button
+    document.getElementById('btnDeleteSavedVillage').addEventListener('click', () => {
+      const selectedVal = elSelectVillage.value;
+      if (!selectedVal) {
+        showToast('សូមជ្រើសរើសភូមិដែលចង់លុបជាមុនសិន!');
+        elSelectVillage.focus();
+        return;
+      }
+
+      openConfirmDialog(
+        'លុបឈ្មោះភូមិ',
+        `តើអ្នកពិតជាចង់លុប "ភូមិ ${selectedVal}" ចេញពីបញ្ជីអាសយដ្ឋានដែលមានស្រាប់មែនទេ?`,
+        () => {
+          appState.villages = appState.villages.filter(v => v.village !== selectedVal);
+          saveState();
+          cancelEditSavedVillage();
+          renderModalVillageDropdown('');
+          elInputCommune.value = '';
+          elInputDistrict.value = '';
+          elInputProvince.value = '';
+          showToast('បានលុបឈ្មោះភូមិចេញពីបញ្ជីរួចរាល់!');
+          if (appState.villages.length === 0) {
+            setVillageMode(true);
+          } else {
+            elSelectVillage.focus();
+          }
+        }
+      );
+    });
+
+    elSelectVillage.addEventListener('change', () => {
+      cancelEditSavedVillage();
+      const val = elSelectVillage.value;
+      if (!val) {
+        elInputCommune.value = '';
+        elInputDistrict.value = '';
+        elInputProvince.value = '';
+        return;
+      }
+      const found = appState.villages.find(v => v.village === val);
+      if (found) {
+        elInputCommune.value = found.commune || '';
+        elInputDistrict.value = found.district || '';
+        elInputProvince.value = found.province || '';
+      }
+    });
+
+    // =========================================================================
+    // 5. FULL-SCREEN GUEST ENTRY MODAL & SMART ENTER PROGRESSION
+    // =========================================================================
+    const elEntryModal = document.getElementById('entryModal');
+    const elVerifyModal = document.getElementById('verifyModal');
+    const elInputGuestName = document.getElementById('inputGuestName');
+    const elInputAmount = document.getElementById('inputAmount');
+    const elCurrencySymbolBig = document.getElementById('currencySymbolBig');
+
+    function formatOrderNo(num) {
+      return String(num).padStart(3, '0');
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('en-US');
+    }
+
+    function formatUSD(num) {
+      return '$' + Number(num || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function updateCurrencySymbol() {
+      const curr = document.querySelector('input[name="currency"]:checked')?.value || 'USD';
+      if (curr === 'USD') {
+        elCurrencySymbolBig.textContent = '$';
+        elCurrencySymbolBig.className = 'text-3xl sm:text-4xl font-extrabold text-emerald-700 select-none';
+      } else {
+        elCurrencySymbolBig.textContent = '៛';
+        elCurrencySymbolBig.className = 'text-3xl sm:text-4xl font-extrabold text-amber-600 select-none';
+      }
+    }
+
+    document.querySelectorAll('input[name="currency"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        updateCurrencySymbol();
+        elInputAmount.focus();
+      });
+    });
+
+    function focusVillageInput() {
+      if (isNewVillageMode) {
+        elInputVillage.focus();
+      } else {
+        elSelectVillage.focus();
+      }
+    }
+
+    // Quick KHR Amount Preset Buttons (40,000 - 100,000)
+    document.querySelectorAll('.quick-khr-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-amount');
+        const khrRadio = document.querySelector('input[name="currency"][value="KHR"]');
+        if (khrRadio) khrRadio.checked = true;
+        updateCurrencySymbol();
+        elInputAmount.value = val;
+        focusVillageInput();
+      });
+    });
+
+    // Quick USD Amount Preset Buttons
+    document.querySelectorAll('.quick-usd-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-amount');
+        const usdRadio = document.querySelector('input[name="currency"][value="USD"]');
+        if (usdRadio) usdRadio.checked = true;
+        updateCurrencySymbol();
+        elInputAmount.value = val;
+        focusVillageInput();
+      });
+    });
+
+    // Honorific Quick Chips
+    document.querySelectorAll('.honorific-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const prefix = btn.getAttribute('data-prefix');
+        const current = elInputGuestName.value.trim();
+        const prefixes = ['លោក ', 'លោកស្រី ', 'អ្នកនាង ', 'កញ្ញា ', 'ឯកឧត្តម ', 'លោកជំទាវ '];
+        let cleaned = current;
+        prefixes.forEach(p => {
+          if (cleaned.startsWith(p.trim())) {
+            cleaned = cleaned.slice(p.trim().length).trim();
+          }
+        });
+        elInputGuestName.value = prefix + cleaned;
+        elInputGuestName.focus();
+      });
+    });
+
+    function openEntryModal(guestToEdit = null) {
+      const evt = getActiveEvent();
+      editingGuestId = guestToEdit ? guestToEdit.id : null;
+      document.getElementById('modalEventBadge').textContent = `${evt.type} • ${evt.host1 || ''} & ${evt.host2 || ''}`;
+
+      if (guestToEdit) {
+        document.getElementById('modalGuestNo').textContent = formatOrderNo(guestToEdit.orderNo);
+        elInputGuestName.value = guestToEdit.name;
+        elInputAmount.value = guestToEdit.amount;
+
+        document.querySelectorAll('input[name="currency"]').forEach(r => {
+          r.checked = r.value === guestToEdit.currency;
+        });
+        updateCurrencySymbol();
+
+        document.querySelectorAll('input[name="guestStatus"]').forEach(r => {
+          r.checked = r.value === guestToEdit.status;
+        });
+
+        const editSide = guestToEdit.guestSide || 'ខាងស្រី';
+        document.querySelectorAll('input[name="guestSide"]').forEach(r => {
+          r.checked = r.value === editSide;
+        });
+
+        const exists = appState.villages.some(v => v.village === guestToEdit.village);
+        if (exists && guestToEdit.village) {
+          setVillageMode(false);
+          renderModalVillageDropdown(guestToEdit.village);
+        } else if (guestToEdit.village) {
+          setVillageMode(true);
+          elInputVillage.value = guestToEdit.village;
+        } else {
+          setVillageMode(appState.villages.length === 0);
+        }
+
+        elInputCommune.value = guestToEdit.commune || '';
+        elInputDistrict.value = guestToEdit.district || '';
+        elInputProvince.value = guestToEdit.province || '';
+      } else {
+        const nextNo = evt.guests.length + 1;
+        document.getElementById('modalGuestNo').textContent = formatOrderNo(nextNo);
+        elInputGuestName.value = '';
+        elInputAmount.value = '';
+
+        document.querySelectorAll('input[name="guestStatus"]').forEach(r => {
+          r.checked = r.value === 'មកផ្ទាល់';
+        });
+
+        document.querySelectorAll('input[name="guestSide"]').forEach(r => {
+          r.checked = r.value === 'ខាងស្រី';
+        });
+
+        if (appState.villages.length > 0) {
+          setVillageMode(false);
+          elInputCommune.value = '';
+          elInputDistrict.value = '';
+          elInputProvince.value = '';
+        } else {
+          setVillageMode(true);
+        }
+      }
+
+      elEntryModal.classList.remove('hidden');
+      setTimeout(() => elInputGuestName.focus(), 60);
+    }
+
+    function closeEntryModal() {
+      elEntryModal.classList.add('hidden');
+      editingGuestId = null;
+    }
+
+    document.getElementById('btnOpenEntryModal').addEventListener('click', () => openEntryModal(null));
+    document.getElementById('btnCloseEntryModal').addEventListener('click', closeEntryModal);
+    document.getElementById('btnCancelEntry').addEventListener('click', closeEntryModal);
+    document.getElementById('btnPreviewGuest').addEventListener('click', openVerificationScreen);
+
+    // Smart Enter Key Flow
+    elInputGuestName.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        elInputAmount.focus();
+      }
+    });
+
+    elInputAmount.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        focusVillageInput();
+      }
+    });
+
+    elSelectVillage.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (elSelectVillage.value) {
+          openVerificationScreen();
+        } else {
+          elInputCommune.focus();
+        }
+      }
+    });
+
+    elSelectVillage.addEventListener('keyup', (e) => {
+      if ((e.key === 'Enter' || e.keyCode === 13) && elSelectVillage.value && elVerifyModal.classList.contains('hidden')) {
+        e.preventDefault();
+        openVerificationScreen();
+      }
+    });
+
+    elInputVillage.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        elInputCommune.focus();
+      }
+    });
+
+    elInputCommune.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        elInputDistrict.focus();
+      }
+    });
+
+    elInputDistrict.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        elInputProvince.focus();
+      }
+    });
+
+    elInputProvince.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.getElementById('btnPreviewGuest').click();
+      }
+    });
+
+    // =========================================================================
+    // 6. LARGE VERIFICATION SCREEN & AUTO-SAVE
+    // =========================================================================
+    function formatFullAddress(v, c, d, p) {
+      const parts = [];
+      if (v) parts.push(`ភូមិ${v}`);
+      if (c) parts.push(`ឃុំ/សង្កាត់${c}`);
+      if (d) parts.push(`ស្រុក/ខណ្ឌ${d}`);
+      if (p) parts.push(`ខេត្ត/រាជធានី${p}`);
+      return parts.length > 0 ? parts.join(' ') : 'មិនបានបញ្ជាក់អាសយដ្ឋាន';
+    }
+
+    function openVerificationScreen() {
+      const evt = getActiveEvent();
+      const name = elInputGuestName.value.trim();
+      const amountVal = parseFloat(elInputAmount.value);
+
+      if (!name) {
+        showToast('សូមបញ្ចូលឈ្មោះភ្ញៀវជាមុនសិន!');
+        elInputGuestName.focus();
+        return;
+      }
+
+      if (isNaN(amountVal) || amountVal <= 0) {
+        showToast('សូមបញ្ចូលចំនួនទឹកប្រាក់ឱ្យបានត្រឹមត្រូវ!');
+        elInputAmount.focus();
+        return;
+      }
+
+      const currency = document.querySelector('input[name="currency"]:checked')?.value || 'USD';
+      const status = document.querySelector('input[name="guestStatus"]:checked')?.value || 'មកផ្ទាល់';
+      const guestSide = document.querySelector('input[name="guestSide"]:checked')?.value || 'ខាងស្រី';
+      const village = isNewVillageMode ? elInputVillage.value.trim() : elSelectVillage.value.trim();
+      const commune = elInputCommune.value.trim();
+      const district = elInputDistrict.value.trim();
+      const province = elInputProvince.value.trim();
+
+      const orderNo = editingGuestId
+        ? evt.guests.find(g => g.id === editingGuestId)?.orderNo || evt.guests.length + 1
+        : evt.guests.length + 1;
+
+      pendingGuestData = {
+        id: editingGuestId || 'g_' + Date.now(),
+        orderNo,
+        name,
+        amount: amountVal,
+        currency,
+        status,
+        guestSide,
+        village,
+        commune,
+        district,
+        province,
+        updatedAtMs: Date.now()
+      };
+
+      document.getElementById('verifyGuestNo').textContent = formatOrderNo(orderNo);
+      document.getElementById('verifyGuestName').textContent = name;
+      document.getElementById('verifyAmount').textContent =
+        currency === 'USD' ? formatUSD(amountVal) : `${formatNumber(amountVal)} ៛`;
+      document.getElementById('verifyStatus').textContent = status;
+      document.getElementById('verifyGuestSide').textContent = guestSide;
+      document.getElementById('verifyAddress').textContent = formatFullAddress(village, commune, district, province);
+
+      elVerifyModal.classList.remove('hidden');
+      setTimeout(() => {
+        document.getElementById('btnConfirmSave').focus();
+      }, 60);
+    }
+
+    function closeVerificationScreen() {
+      elVerifyModal.classList.add('hidden');
+      elInputGuestName.focus();
+    }
+
+    function confirmAndSaveGuest() {
+      if (!pendingGuestData) return;
+      const evt = getActiveEvent();
+
+      // Save/Update village in directory
+      if (pendingGuestData.village) {
+        const idx = appState.villages.findIndex(
+          v => v.village.toLowerCase() === pendingGuestData.village.toLowerCase()
+        );
+        const vRecord = {
+          village: pendingGuestData.village,
+          commune: pendingGuestData.commune,
+          district: pendingGuestData.district,
+          province: pendingGuestData.province
+        };
+        if (idx >= 0) {
+          appState.villages[idx] = vRecord;
+        } else {
+          appState.villages.push(vRecord);
+        }
+      }
+
+      const wasEditing = Boolean(editingGuestId);
+
+      if (wasEditing) {
+        const idx = evt.guests.findIndex(g => g.id === editingGuestId);
+        if (idx >= 0) evt.guests[idx] = pendingGuestData;
+      } else {
+        evt.guests.push(pendingGuestData);
+      }
+
+      // Re-index order numbers
+      evt.guests.forEach((g, i) => {
+        g.orderNo = i + 1;
+      });
+
+      saveState();
+      playChime();
+      renderAll();
+
+      elVerifyModal.classList.add('hidden');
+      pendingGuestData = null;
+
+      if (wasEditing) {
+        closeEntryModal();
+        showToast('បានកែប្រែព័ត៌មានភ្ញៀវរួចរាល់!');
+      } else {
+        showToast('បានរក្សាទុកទិន្នន័យភ្ញៀវដោយស្វ័យប្រវត្តិ!');
+        openEntryModal(null);
+      }
+    }
+
+    document.getElementById('btnBackToEdit').addEventListener('click', closeVerificationScreen);
+    document.getElementById('btnConfirmSave').addEventListener('click', confirmAndSaveGuest);
+
+    // Global Keyboard shortcuts for modals
+    document.addEventListener('keydown', (e) => {
+      if (!elVerifyModal.classList.contains('hidden')) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmAndSaveGuest();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeVerificationScreen();
+        }
+      } else if (!elEntryModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeEntryModal();
+        }
+      } else if (!elEventModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeEventModal();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 7. TABLE & 5-CARD STATISTICS RENDERING (10 Columns)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderStatsAndTable() {
+      const evt = getActiveEvent();
+      const tbody = document.getElementById('guestTableBody');
+      const emptyState = document.getElementById('emptyState');
+
+      const searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+      const villageFilter = document.getElementById('filterVillage').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+      const sideFilter = document.getElementById('filterGuestSide').value;
+
+      let totalUSD = 0;
+      let totalKHR = 0;
+      let directCount = 0;
+      let sentCount = 0;
+
+      const uniqueVillagesSet = new Set();
+
+      evt.guests.forEach(g => {
+        if (g.currency === 'USD') totalUSD += Number(g.amount);
+        else totalKHR += Number(g.amount);
+
+        if (g.status === 'មកផ្ទាល់') directCount++;
+        else sentCount++;
+
+        if (g.village) uniqueVillagesSet.add(g.village);
+      });
+
+      // Update 5 Stat Cards
+      document.getElementById('statTotalGuests').textContent = formatNumber(evt.guests.length);
+      document.getElementById('statDirectCount').textContent = formatNumber(directCount);
+      document.getElementById('statSentCount').textContent = formatNumber(sentCount);
+      document.getElementById('statTotalUSD').textContent = formatUSD(totalUSD);
+      document.getElementById('statTotalKHR').textContent = `${formatNumber(totalKHR)} ៛`;
+
+      // Update Village Filter Dropdown
+      const filterVillageEl = document.getElementById('filterVillage');
+      const prevVillageVal = filterVillageEl.value;
+      const villageList = Array.from(uniqueVillagesSet);
+      filterVillageEl.innerHTML = `<option value="ALL">គ្រប់ភូមិទាំងអស់ (${villageList.length})</option>`;
+      villageList.forEach(vName => {
+        const opt = document.createElement('option');
+        opt.value = vName;
+        opt.textContent = vName;
+        if (vName === prevVillageVal) opt.selected = true;
+        filterVillageEl.appendChild(opt);
+      });
+
+      // Filter Guests
+      const filtered = evt.guests.filter(g => {
+        const gSide = g.guestSide || 'ខាងស្រី';
+        const matchesStatus = statusFilter === 'ALL' || g.status === statusFilter;
+        const matchesSide = sideFilter === 'ALL' || gSide === sideFilter;
+        const matchesVillage = villageFilter === 'ALL' || g.village === villageFilter;
+        const combined = `${g.name} ${gSide} ${g.village} ${g.commune} ${g.district} ${g.province}`.toLowerCase();
+        const matchesSearch = !searchQuery || combined.includes(searchQuery);
+        return matchesStatus && matchesSide && matchesVillage && matchesSearch;
+      });
+
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(g => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-cream-100/70 transition';
+
+        const usdCell = g.currency === 'USD'
+          ? `<span class="font-bold text-emerald-700">${formatUSD(g.amount)}</span>`
+          : `<span class="text-slate-300">-</span>`;
+
+        const khrCell = g.currency === 'KHR'
+          ? `<span class="font-bold text-amber-600">${formatNumber(g.amount)} ៛</span>`
+          : `<span class="text-slate-300">-</span>`;
+
+        const statusBadge = g.status === 'មកផ្ទាល់'
+          ? `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">✓ មកផ្ទាល់</span>`
+          : `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">✈ ផ្ញើចំណងដៃ</span>`;
+
+        tr.innerHTML = `
+          <td class="py-3.5 px-3 text-center font-bold text-emerald-950">${formatOrderNo(g.orderNo)}</td>
+          <td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(g.name)}</td>
+          <td class="py-3.5 px-3 text-right whitespace-nowrap">${usdCell}</td>
+          <td class="py-3.5 px-3 text-right whitespace-nowrap">${khrCell}</td>
+          <td class="py-3.5 px-3 text-slate-800 font-medium whitespace-nowrap">${escapeHtml(g.village || '-')}</td>
+          <td class="py-3.5 px-3 text-slate-600 whitespace-nowrap">${escapeHtml(g.commune || '-')}</td>
+          <td class="py-3.5 px-3 text-slate-600 whitespace-nowrap">${escapeHtml(g.district || '-')}</td>
+          <td class="py-3.5 px-3 text-slate-600 whitespace-nowrap">${escapeHtml(g.province || '-')}</td>
+          <td class="py-3.5 px-3 text-center whitespace-nowrap">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-cream-100 text-emerald-950 border border-gold-300/70">${escapeHtml(g.guestSide || 'ខាងស្រី')}</span>
+          </td>
+          <td class="py-3.5 px-3 text-center">${statusBadge}</td>
+          <td class="py-3.5 px-3 text-center whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" class="btn-edit w-8 h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-600 inline-flex items-center justify-center transition cursor-pointer" data-id="${g.id}" title="កែប្រែ">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" class="btn-delete w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center transition cursor-pointer" data-id="${g.id}" title="លុប">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+
+      // Bind Edit & Delete buttons
+      document.querySelectorAll('.btn-edit').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-id');
+          const guest = evt.guests.find(x => x.id === id);
+          if (guest) openEntryModal(guest);
+        });
+      });
+
+      document.querySelectorAll('.btn-delete').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-id');
+          const guest = evt.guests.find(x => x.id === id);
+          if (!guest) return;
+          openConfirmDialog(
+            'លុបឈ្មោះភ្ញៀវ',
+            `តើអ្នកពិតជាចង់លុបឈ្មោះ "${guest.name}" ចេញពីបញ្ជីមែនទេ?`,
+            () => {
+              evt.guests = evt.guests.filter(x => x.id !== id);
+              evt.guests.forEach((g, i) => (g.orderNo = i + 1));
+              saveState();
+              renderAll();
+              showToast('បានលុបទិន្នន័យភ្ញៀវរួចរាល់');
+            }
+          );
+        });
+      });
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderStatsAndTable);
+    document.getElementById('filterVillage').addEventListener('change', renderStatsAndTable);
+    document.getElementById('filterGuestSide').addEventListener('change', renderStatsAndTable);
+    document.getElementById('filterStatus').addEventListener('change', renderStatsAndTable);
+
+    // =========================================================================
+    // 8. STYLED EXCEL EXPORT (.XLSX) USING XLSX-JS-STYLE
+    // =========================================================================
+    function exportStyledExcel() {
+      const evt = getActiveEvent();
+      if (!evt || evt.guests.length === 0) {
+        showToast('មិនទាន់មានទិន្នន័យភ្ញៀវសម្រាប់ទាញចេញជា Excel នៅឡើយទេ!');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const hostSubtitle = evt.type === 'ពិធីឡើងផ្ទះ'
+        ? `ម្ចាស់កម្មវិធី៖ ប្តី ${evt.host1 || '...'} ♥ ប្រពន្ធ ${evt.host2 || '...'}`
+        : `ម្ចាស់កម្មវិធី៖ កូនកំលោះ ${evt.host1 || '...'} ♥ កូនក្រមុំ ${evt.host2 || '...'}`;
+
+      const wsData = [
+        [`បញ្ជីកត់ចំណងដៃ - ${evt.type}`],
+        [hostSubtitle],
+        [`កាលបរិច្ឆេទ៖ ${evt.date || '---'} • ទីតាំង៖ ${evt.location || '---'}`],
+        [],
+        ['ល.រ', 'ឈ្មោះភ្ញៀវ', 'ប្រាក់ដុល្លារ ($)', 'ប្រាក់រៀល (៛)', 'ភូមិ', 'ឃុំ / សង្កាត់', 'ស្រុក / ខណ្ឌ', 'ខេត្ត / រាជធានី', 'ខាងភ្ញៀវ', 'ស្ថានភាព']
+      ];
+
+      let sumUSD = 0;
+      let sumKHR = 0;
+
+      evt.guests.forEach(g => {
+        const usd = g.currency === 'USD' ? Number(g.amount) : 0;
+        const khr = g.currency === 'KHR' ? Number(g.amount) : 0;
+        sumUSD += usd;
+        sumKHR += khr;
+
+        wsData.push([
+          formatOrderNo(g.orderNo),
+          g.name,
+          usd > 0 ? usd : '',
+          khr > 0 ? khr : '',
+          g.village || '',
+          g.commune || '',
+          g.district || '',
+          g.province || '',
+          g.guestSide || 'ខាងស្រី',
+          g.status
+        ]);
+      });
+
+      // Summary Row
+      wsData.push([
+        '',
+        `សរុបរួម (${evt.guests.length} នាក់)`,
+        sumUSD,
+        sumKHR,
+        '',
+        '',
+        '',
+        '',
+        '',
+        ''
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+      // Merge Title & Subtitle Rows (A1:I1, A2:I2, A3:I3)
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
+        { s: { r: 2, c: 0 }, e: { r: 2, c: 9 } }
+      ];
+
+      // Column Widths
+      ws['!cols'] = [
+        { wch: 8 },  // ល.រ
+        { wch: 28 }, // ឈ្មោះភ្ញៀវ
+        { wch: 16 }, // ដុល្លារ
+        { wch: 18 }, // រៀល
+        { wch: 16 }, // ភូមិ
+        { wch: 18 }, // ឃុំ
+        { wch: 18 }, // ស្រុក
+        { wch: 18 }, // ខេត្ត
+        { wch: 18 }, // ខាងភ្ញៀវ
+        { wch: 16 }  // ស្ថានភាព
+      ];
+
+      ws['!rows'] = [
+        { hpt: 32 },
+        { hpt: 24 },
+        { hpt: 20 },
+        { hpt: 10 },
+        { hpt: 28 }
+      ];
+
+      const borderThin = {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      };
+
+      if (ws['A1']) {
+        ws['A1'].s = {
+          font: { name: 'Khmer OS Moul Light', sz: 16, bold: true, color: { rgb: '0D4732' } },
+          alignment: { horizontal: 'center', vertical: 'center' }
+        };
+      }
+      if (ws['A2']) {
+        ws['A2'].s = {
+          font: { name: 'Kantumruy Pro', sz: 12, bold: true, color: { rgb: '1E293B' } },
+          alignment: { horizontal: 'center', vertical: 'center' }
+        };
+      }
+      if (ws['A3']) {
+        ws['A3'].s = {
+          font: { name: 'Kantumruy Pro', sz: 10, italic: true, color: { rgb: '64748B' } },
+          alignment: { horizontal: 'center', vertical: 'center' }
+        };
+      }
+
+      const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+      colLetters.forEach(col => {
+        const ref = `${col}5`;
+        if (ws[ref]) {
+          ws[ref].s = {
+            font: { name: 'Kantumruy Pro', sz: 11, bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: '093626' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: borderThin
+          };
+        }
+      });
+
+      const startRow = 6;
+      const endRow = startRow + evt.guests.length - 1;
+      for (let r = startRow; r <= endRow; r++) {
+        const rowBg = r % 2 === 0 ? 'FDFBF7' : 'FFFFFF';
+        colLetters.forEach((col, idx) => {
+          const ref = `${col}${r}`;
+          if (!ws[ref]) ws[ref] = { v: '', t: 's' };
+          ws[ref].s = {
+            font: {
+              name: 'Kantumruy Pro',
+              sz: 11,
+              bold: idx === 1 || idx === 2 || idx === 3,
+              color: { rgb: idx === 2 ? '047857' : idx === 3 ? 'D97706' : '0F172A' }
+            },
+            fill: { fgColor: { rgb: rowBg } },
+            alignment: {
+              horizontal: idx === 0 || idx === 8 || idx === 9 ? 'center' : idx === 2 || idx === 3 ? 'right' : 'left',
+              vertical: 'center'
+            },
+            border: borderThin,
+            numFmt: idx === 2 ? '$#,##0.00' : idx === 3 ? '#,##0" ៛"' : undefined
+          };
+        });
+      }
+
+      const sumRowIdx = endRow + 1;
+      colLetters.forEach((col, idx) => {
+        const ref = `${col}${sumRowIdx}`;
+        if (!ws[ref]) ws[ref] = { v: '', t: 's' };
+        ws[ref].s = {
+          font: { name: 'Kantumruy Pro', sz: 12, bold: true, color: { rgb: 'F5C358' } },
+          fill: { fgColor: { rgb: '0D4732' } },
+          alignment: {
+            horizontal: idx === 2 || idx === 3 ? 'right' : 'center',
+            vertical: 'center'
+          },
+          border: borderThin,
+          numFmt: idx === 2 ? '$#,##0.00' : idx === 3 ? '#,##0" ៛"' : undefined
+        };
+      });
+
+      XLSX.utils.book_append_sheet(wb, ws, 'បញ្ជីចំណងដៃ');
+      const fileName = `បញ្ជីចំណងដៃ_${evt.type}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast('បានទាញយកឯកសារ Excel (.xlsx) ដោយជោគជ័យ!');
+    }
+
+    document.getElementById('btnExportExcel').addEventListener('click', exportStyledExcel);
+
+    // =========================================================================
+    // 9. INITIALIZE APPLICATION
+    // =========================================================================
+    function renderAll() {
+      renderHeaderAndSwitcher();
+      renderStatsAndTable();
+    }
+
+    loadState();
+    renderAll();
+    initFirestoreSync();
+
+    document.getElementById('btnForceCloudSync')?.addEventListener('click', () => {
+      pushStateToCloud();
+      flushPendingCloudQueue();
+      showToast('កំពុង Sync ទិន្នន័យជាមួយ Cloud...');
+    });
+  </script>
+</body>
+</html>
